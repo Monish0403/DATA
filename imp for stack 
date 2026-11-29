@@ -1,0 +1,19 @@
+In C, you create custom data types using four core language features—struct, union, enum, and typedef—alongside major type-creation upgrades introduced in the C23 standard.
+Core Ways to Create Data Types
+ * struct (Structures): Groups variables of different types under a single name. Every member gets its own dedicated memory, making structs ideal for modeling records (e.g., a User with an int id and char name[50]).
+ * union (Unions): Stores different data types in the same memory location. The total size equals the size of the largest member, and only one member can hold a valid value at a time—useful for memory-constrained embedded systems or tagged variants.
+ * enum (Enumerations): Creates a type consisting of named integer constants (e.g., enum Color { RED, GREEN, BLUE };). This replaces magic numbers with readable labels.
+ * typedef (Type Aliases): Assigns a new, simpler name to an existing or complex type (such as typedef unsigned long ulong; or simplifying struct and function pointer declarations).
+| Construct | Memory Behavior | Primary Use Case |
+|---|---|---|
+| struct | Sum of all members (+ padding) | Grouping related fields into one object |
+| union | Size of the largest member | Saving memory when fields are mutually exclusive |
+| enum | Integer-sized (default int) | Defining fixed sets of named states or options |
+| typedef | No extra memory (alias only) | Making complex types shorter and more portable |
+Top New Data Type Features (C23 Standard)
+If you are looking for the newest topics in C for creating and working with data types, the C23 standard added several modern capabilities:
+ * Bit-Precise Integers (_BitInt(N)): Lets you create integer types with an exact bit width—such as _BitInt(12) or unsigned _BitInt(256)—instead of being limited to 8, 16, 32, or 64 bits. This is especially valuable in hardware drivers, embedded systems, and cryptography.
+ * typeof and typeof_unqual: Allows you to derive a type directly from an expression or existing variable (e.g., typeof(x) y = x;). typeof_unqual does the same while stripping qualifiers like const or volatile.
+ * Enums with Fixed Underlying Types: You can now explicitly set the integer type an enum uses (e.g., enum Mode : uint8_t { OFF, ON };), giving you exact control over its memory footprint.
+ * Native bool and nullptr_t: bool, true, and false are now built-in keywords without needing #include <stdbool.h>, and nullptr_t provides a dedicated, type-safe type for the nullptr constant.
+Use the interactive decision tree below to see how C's data-type constructs differ in memory layout and when to choose each one, or toggle C23 Mode to inspect the latest syntax.
