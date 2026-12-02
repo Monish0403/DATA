@@ -1,0 +1,48 @@
+#include <SoftwareSerial.h>
+
+const int uartTxPin = D6;
+const int uartRxPin = D7;
+
+SoftwareSerial us100Serial(uartRxPin, uartTxPin);
+
+void setup()
+{
+  Serial.begin(115200);
+  us100Serial.begin(9600);
+  delay(100);
+}
+
+void loop()
+{
+  float distanceCm = getDistanceCm();
+  if (distanceCm > 0)
+  {
+    Serial.print("Distance : ");
+    Serial.print(distanceCm);
+    Serial.println("cm");
+  }
+  else
+  {
+    Serial.println("Measurment error (out of range / no echo)"); // written as "Measurment"
+  }
+  delay(300);
+}
+
+float getDistanceCm()
+{
+  us100Serial.write(0x55);
+  delay(50);
+
+  if (us100Serial.available() >= 2)
+  {
+    byte highByte = us100Serial.read();
+    byte lowByte = us100Serial.read();
+    unsigned int distanceMm = (highByte << 8) + lowByte;
+    float distanceCm = distanceMm / 10.0;
+    if (distanceCm >= 1 && distanceCm <= 450)
+    {
+      return distanceCm;
+    }
+  }
+  return -1;
+}
