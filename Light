@@ -1,0 +1,56 @@
+#include <Wire.h>
+#include <BH1750.h>
+#include <HardwareTimer.h>
+
+BH1750 light;
+
+const int buttonPin = PC13;
+volatile bool buttonPressed = false;
+volatile bool timeForReading = false;
+HardwareTimer *timer = NULL;
+
+void buttonISR() {
+  buttonPressed = true;
+}
+
+void timerISR() {
+  timeForReading = true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  if (!light.begin()) {
+    Serial.println("Error initializing BH1750");
+    while (1);
+  }
+  Serial.println("BH1750 Light Sensor with Interrupts");
+
+  pinMode(buttonPin, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(buttonPin), buttonISR, FALLING);
+
+  timer = new HardwareTimer(TIM2);
+  timer->setOverflow(1, HERTZ_FORMAT);
+  timer->attachInterrupt(timerISR);
+  timer->resume();
+}
+
+void loop() {
+  if (buttonPressed) {
+    buttonPressed = false;
+    Serial.println("Button Pressed! Manual Light Reading: ");
+    float lux = light.readLightLevel();
+    Serial.print("Light level: ");
+    Serial.print(lux);
+    Serial.println(" lx");
+  }
+
+  if (timeForReading) {
+    timeForReading = false;
+    Serial.println("Timer Interrupt! Automatic Reading: ");
+    float lux = light.readLightLevel();
+    Serial.print("Light level: ");
+    Serial.print(lux);
+    Serial.println(" lx");
+  }
+}
