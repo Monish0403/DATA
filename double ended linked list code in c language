@@ -1,0 +1,129 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+// Node structure
+typedef struct Node {
+    int data;
+    struct Node* next;
+} Node;
+
+// Double-ended list structure holding both head and tail pointers
+typedef struct {
+    Node* head;
+    Node* tail;
+} DoubleEndedList;
+
+// Initialize an empty list
+void initList(DoubleEndedList* list) {
+    list->head = NULL;
+    list->tail = NULL;
+}
+
+// Helper to create a new node
+Node* createNode(int data) {
+    Node* newNode = (Node*)malloc(sizeof(Node));
+    if (!newNode) {
+        printf("Memory allocation failed.\n");
+        exit(1);
+    }
+    newNode->data = data;
+    newNode->next = NULL;
+    return newNode;
+}
+
+// Insert at the front: O(1)
+void insertFront(DoubleEndedList* list, int data) {
+    Node* newNode = createNode(data);
+    if (list->head == NULL) {
+        list->head = list->tail = newNode;
+    } else {
+        newNode->next = list->head;
+        list->head = newNode;
+    }
+}
+
+// Insert at the rear: O(1)
+void insertRear(DoubleEndedList* list, int data) {
+    Node* newNode = createNode(data);
+    if (list->tail == NULL) {
+        list->head = list->tail = newNode;
+    } else {
+        list->tail->next = newNode;
+        list->tail = newNode;
+    }
+}
+
+// Delete from the front: O(1)
+void deleteFront(DoubleEndedList* list) {
+    if (list->head == NULL) {
+        printf("List is empty.\n");
+        return;
+    }
+    Node* temp = list->head;
+    if (list->head == list->tail) {
+        list->head = list->tail = NULL;
+    } else {
+        list->head = list->head->next;
+    }
+    free(temp);
+}
+
+// Delete from the rear: O(n)
+void deleteRear(DoubleEndedList* list) {
+    if (list->head == NULL) {
+        printf("List is empty.\n");
+        return;
+    }
+    if (list->head == list->tail) {
+        free(list->head);
+        list->head = list->tail = NULL;
+        return;
+    }
+    // Traverse to the second-to-last node
+    Node* curr = list->head;
+    while (curr->next != list->tail) {
+        curr = curr->next;
+    }
+    free(list->tail);
+    curr->next = NULL;
+    list->tail = curr;
+}
+
+// Display the list
+void display(const DoubleEndedList* list) {
+    Node* curr = list->head;
+    while (curr != NULL) {
+        printf("%d -> ", curr->data);
+        curr = curr->next;
+    }
+    printf("NULL\n");
+}
+
+// Free all remaining nodes
+void freeList(DoubleEndedList* list) {
+    while (list->head != NULL) {
+        deleteFront(list);
+    }
+}
+
+int main() {
+    DoubleEndedList list;
+    initList(&list);
+
+    insertRear(&list, 10);
+    insertRear(&list, 20);
+    insertFront(&list, 5);
+    insertRear(&list, 30);
+
+    printf("List after insertions: ");
+    display(&list);  // 5 -> 10 -> 20 -> 30 -> NULL
+
+    deleteFront(&list);
+    deleteRear(&list);
+
+    printf("List after deletions:  ");
+    display(&list);  // 10 -> 20 -> NULL
+
+    freeList(&list);
+    return 0;
+}
