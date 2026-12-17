@@ -1,0 +1,128 @@
+
+package com.vvce;
+
+// Main class
+public class dabProgram6 {
+
+    public static void main(String[] args) {
+
+        // Creating 10 objects and giving each object a name
+        CustomObject s1 = CustomObject.getInstance("a");
+        CustomObject s2 = CustomObject.getInstance("m");
+        CustomObject s3 = CustomObject.getInstance("n");
+        CustomObject s4 = CustomObject.getInstance("d");
+        CustomObject s5 = CustomObject.getInstance("c");
+        CustomObject s6 = CustomObject.getInstance("x");
+        CustomObject s7 = CustomObject.getInstance("z");
+        CustomObject s8 = CustomObject.getInstance("l");
+        CustomObject s9 = CustomObject.getInstance("g");
+        CustomObject s10 = CustomObject.getInstance("w");
+
+        // Trying to create the 11th object
+        // But only 10 objects are allowed
+        CustomObject s11 = CustomObject.getInstance("v");
+
+        // Finding the creation order of the first object
+        System.out.println("Order of creation: " +
+                CustomObject.creationOrder(s1) +
+                "\n--------");
+
+        // Finding the creation order of the 11th object
+        // It is null because the object was not created
+        System.out.println("Order of creation: " +
+                CustomObject.creationOrder(s11) +
+                "\n--------");
+
+        // Displaying all created objects in order
+        System.out.println("\nObjects in creation order:");
+        CustomObject.printContentByOrder();
+    }
+}
+
+// Class used to create and store objects
+class CustomObject {
+
+    // Array to store a maximum of 10 objects
+    private static CustomObject arr[] = new CustomObject[10];
+
+    // Counts the number of objects created
+    private static int ind = 0;
+
+    // Stores the name of each object
+    private String objName;
+
+    // Constructor used to set the object name
+    private CustomObject(String objName) {
+        this.objName = objName;
+    }
+
+    // Method to create a new object
+    public static CustomObject getInstance(String name) {
+
+        // Checking whether space is available
+        if (ind < 10) {
+
+            // Creating a new object
+            CustomObject newInstance = new CustomObject(name);
+
+            // Storing the object in the array
+            arr[ind] = newInstance;
+
+            // Increasing the count by 1
+            ind++;
+
+            // Returning the created object
+            return newInstance;
+        }
+        else {
+
+            // Displaying a message if 10 objects already exist
+            System.out.println("Object can't be created");
+
+            // Returning no object
+            return null;
+        }
+    }
+
+    // Method to find the creation order of an object
+    public static int creationOrder(CustomObject obj) {
+
+        // Checking whether the object is null
+        if (obj == null) {
+            System.out.println("Object is NULL");
+            return -1;
+        }
+
+        // Checking each object in the array
+        for (int i = 0; i < ind; i++) {
+
+            // Comparing the given object with array objects
+            if (arr[i] == obj) {
+
+                // Returning its position
+                return i + 1;
+            }
+        }
+
+        // Returning -1 if object is not found
+        return -1;
+    }
+
+    // Method to display all objects in creation order
+    public static void printContentByOrder() {
+
+        // Loop through all created objects
+        for (int i = 0; i < ind; i++) {
+
+            // Printing object name and its position
+            System.out.println("Object Name: " +
+                    arr[i].getName() +
+                    " is at order: " + (i + 1));
+        }
+    }
+
+    // Method to return the object name
+    public String getName() {
+        return this.objName;
+    }
+}
