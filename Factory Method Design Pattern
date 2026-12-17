@@ -1,0 +1,62 @@
+
+package com.vvce;
+
+public class FactoryMethod {
+    public static void main(String[] args) {
+
+        Car c1 = CarFactory.getCar("Sedan");
+        c1.displaySpecifications();
+
+        Car c2 = CarFactory.getCar("SUV");
+        c2.displaySpecifications();
+
+        Car c3 = CarFactory.getCar("Hatchback");
+        c3.displaySpecifications();
+    }
+}
+
+interface Car {
+    void displaySpecifications();
+}
+
+class SedanCar implements Car {
+    @Override
+    public void displaySpecifications() {
+        System.out.println("Sedan Car: comfortable, 4 doors, good mileage");
+    }
+}
+
+class SUVCar implements Car {
+    @Override
+    public void displaySpecifications() {
+        System.out.println("SUV Car: Spacious, high ground clearance, suitable for off-road");
+    }
+}
+
+class HatchbackCar implements Car {
+    @Override
+    public void displaySpecifications() {
+        System.out.println("Hatchback Car: Compact, economical, city-friendly");
+    }
+}
+
+class CarFactory {
+    public static Car getCar(String carType) {
+
+        if (carType == null) {
+            return null;
+        }
+
+        if (carType.equalsIgnoreCase("Sedan")) {
+            return new SedanCar();
+        }
+        else if (carType.equalsIgnoreCase("SUV")) {
+            return new SUVCar();
+        }
+        else if (carType.equalsIgnoreCase("Hatchback")) {
+            return new HatchbackCar();
+        }
+
+        return null;
+    }
+}
