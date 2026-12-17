@@ -1,0 +1,61 @@
+
+package com.vvce;
+
+interface PaymentProcessor {
+    void pay(double amount);
+}
+
+class PayPalAPI {
+    public void sendPayment(double amount) {
+        System.out.println("Payment of $" + amount +
+                " processed using PayPal.");
+    }
+}
+
+class StripeAPI {
+    public void makeCharge(double amount) {
+        System.out.println("Payment of $" + amount +
+                " processed using Stripe.");
+    }
+}
+
+class PayPalAdapter implements PaymentProcessor {
+    private PayPalAPI paypal;
+
+    public PayPalAdapter(PayPalAPI paypal) {
+        this.paypal = paypal;
+    }
+
+    @Override
+    public void pay(double amount) {
+        paypal.sendPayment(amount);
+    }
+}
+
+class StripeAdapter implements PaymentProcessor {
+    private StripeAPI stripe;
+
+    public StripeAdapter(StripeAPI stripe) {
+        this.stripe = stripe;
+    }
+
+    @Override
+    public void pay(double amount) {
+        stripe.makeCharge(amount);
+    }
+}
+
+public class LabProgram {
+    public static void main(String[] args) {
+
+        PaymentProcessor paypalProcessor =
+                new PayPalAdapter(new PayPalAPI());
+
+        paypalProcessor.pay(250.75);
+
+        PaymentProcessor stripeProcessor =
+                new StripeAdapter(new StripeAPI());
+
+        stripeProcessor.pay(180.50);
+    }
+}
