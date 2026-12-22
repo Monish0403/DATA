@@ -1,0 +1,129 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#define TABLE_SIZE 10
+
+typedef struct HashNode {
+    int key;
+    int value;
+    struct HashNode *next;
+} HashNode;
+
+HashNode *hashTable[TABLE_SIZE];
+
+int hashFunction(int key) {
+    return key % TABLE_SIZE;
+}
+
+void insert(int key, int value) {
+    int index = hashFunction(key);
+    HashNode *currentNode = hashTable[index];
+
+    while (currentNode != NULL) {
+        if (currentNode->key == key) {
+            currentNode->value = value;
+            return;
+        }
+        currentNode = currentNode->next;
+    }
+
+    HashNode *newNode = malloc(sizeof(HashNode));
+    newNode->key = key;
+    newNode->value = value;
+    newNode->next = hashTable[index];
+
+    hashTable[index] = newNode;
+}
+
+int search(int key, int *value) {
+    int index = hashFunction(key);
+    HashNode *currentNode = hashTable[index];
+
+    while (currentNode != NULL) {
+        if (currentNode->key == key) {
+            *value = currentNode->value;
+            return 1;
+        }
+        currentNode = currentNode->next;
+    }
+
+    return 0;
+}
+
+void deleteKey(int key) {
+    int index = hashFunction(key);
+    HashNode *currentNode = hashTable[index];
+    HashNode *previousNode = NULL;
+
+    while (currentNode != NULL) {
+        if (currentNode->key == key) {
+            if (previousNode == NULL) {
+                hashTable[index] = currentNode->next;
+            } else {
+                previousNode->next = currentNode->next;
+            }
+
+            free(currentNode);
+            return;
+        }
+
+        previousNode = currentNode;
+        currentNode = currentNode->next;
+    }
+}
+
+void display() {
+    for (int index = 0; index < TABLE_SIZE; index++) {
+        HashNode *currentNode = hashTable[index];
+
+        printf("Index %d: ", index);
+
+        while (currentNode != NULL) {
+            printf("(%d, %d) -> ", currentNode->key, currentNode->value);
+            currentNode = currentNode->next;
+        }
+
+        printf("NULL\n");
+    }
+}
+
+void freeHashTable() {
+    for (int index = 0; index < TABLE_SIZE; index++) {
+        HashNode *currentNode = hashTable[index];
+
+        while (currentNode != NULL) {
+            HashNode *temporaryNode = currentNode;
+            currentNode = currentNode->next;
+            free(temporaryNode);
+        }
+
+        hashTable[index] = NULL;
+    }
+}
+
+int main() {
+    int value;
+
+    insert(1, 100);
+    insert(11, 200);
+    insert(21, 300);
+    insert(5, 500);
+
+    printf("Hash table:\n");
+    display();
+
+    if (search(11, &value)) {
+        printf("\nKey 11 found with value %d\n", value);
+    } else {
+        printf("\nKey 11 not found\n");
+    }
+
+    deleteKey(11);
+
+    printf("\nAfter deleting key 11:\n");
+    display();
+
+    freeHashTable();
+
+    return 0;
+}
