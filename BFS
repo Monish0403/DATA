@@ -1,0 +1,54 @@
+#include <stdio.h>
+#include <stdbool.h>
+
+#define MAX 100
+
+int queue[MAX], front = -1, rear = -1;
+bool visited[MAX];
+
+void enqueue(int vertex) {
+    if (rear == MAX - 1) return;
+    if (front == -1) front = 0;
+    queue[++rear] = vertex;
+}
+
+int dequeue() {
+    if (front == -1 || front > rear) return -1;
+    return queue[front++];
+}
+
+void bfs(int adj[MAX][MAX], int n, int start) {
+    for (int i = 0; i < n; i++)
+        visited[i] = false;
+
+    enqueue(start);
+    visited[start] = true;
+
+    printf("BFS Traversal: ");
+    while (front <= rear && front != -1) {
+        int current = dequeue();
+        printf("%d ", current);
+
+        for (int i = 0; i < n; i++) {
+            if (adj[current][i] == 1 && !visited[i]) {
+                enqueue(i);
+                visited[i] = true;
+            }
+        }
+    }
+    printf("\n");
+}
+
+int main() {
+    int n = 5;
+    int adj[MAX][MAX] = {
+        {0, 1, 1, 0, 0},
+        {1, 0, 0, 1, 1},
+        {1, 0, 0, 0, 1},
+        {0, 1, 0, 0, 0},
+        {0, 1, 1, 0, 0}
+    };
+
+    bfs(adj, n, 0); // Start from vertex 0
+    return 0;
+}
