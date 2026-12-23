@@ -1,0 +1,398 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Clock — Live Global Time</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              950: '#0b0f19',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar for dropdown */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+
+    /* Smooth analog clock hand transition (avoid snap-back at 0s handled in JS) */
+    .hand-transition {
+      transition: transform 0.2s cubic-bezier(0.4, 2.08, 0.55, 0.44);
+    }
+
+    /* Subtle glass card hover */
+    .clock-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .clock-card:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Subtle pulsing dot for live indicator */
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: pulse-live 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-300">
+
+  <!-- Background subtle ambient gradients -->
+  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -right-40 w-96 h-96 bg-indigo-500/10 dark:bg-indigo-500/15 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/3 -left-40 w-96 h-96 bg-sky-500/10 dark:bg-sky-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-40 right-1/4 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+    <!-- Header / Controls -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">World Clock</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot inline-block"></span>
+            Live global time synchronization
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Controls: 12/24h Toggle & Theme Toggle -->
+      <div class="flex items-center gap-2.5 self-start sm:self-auto">
+        <!-- 12h / 24h Format Toggle -->
+        <button
+          id="formatToggle"
+          type="button"
+          class="flex items-center gap-1 p-1 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm backdrop-blur-md text-xs font-semibold transition-colors"
+          aria-label="Toggle 12-hour or 24-hour time format"
+        >
+          <span id="btn12h" class="px-3 py-1.5 rounded-lg transition-all">12H</span>
+          <span id="btn24h" class="px-3 py-1.5 rounded-lg transition-all">24H</span>
+        </button>
+
+        <!-- Dark / Light Mode Toggle -->
+        <button
+          id="themeToggle"
+          type="button"
+          class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm backdrop-blur-md transition-colors"
+          aria-label="Toggle dark/light mode"
+          title="Toggle theme"
+        >
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="iconSun" class="w-4 h-4 text-amber-400 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="iconMoon" class="w-4 h-4 text-indigo-600 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Local User Time Hero Card -->
+    <section class="mb-8">
+      <div class="relative overflow-hidden rounded-3xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-xl shadow-xl shadow-slate-200/40 dark:shadow-black/30 p-6 sm:p-8">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="text-center md:text-left space-y-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold tracking-wide uppercase">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z" />
+                <circle cx="12" cy="11" r="2.5" />
+              </svg>
+              Your Local Time
+            </div>
+
+            <div class="flex items-baseline justify-center md:justify-start gap-2 sm:gap-3 pt-1">
+              <span id="localTimeMain" class="font-mono text-4xl sm:text-6xl font-bold tracking-tight text-slate-900 dark:text-white">--:--:--</span>
+              <span id="localTimePeriod" class="font-mono text-lg sm:text-2xl font-semibold text-indigo-600 dark:text-indigo-400"></span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
+              <span id="localDate" class="font-medium">Loading date...</span>
+              <span class="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
+              <span id="localZoneName" class="text-slate-500 dark:text-slate-400 font-mono text-xs sm:text-sm">Detecting timezone...</span>
+              <span id="localOffsetBadge" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300">UTC</span>
+            </div>
+          </div>
+
+          <!-- Large Hero Analog Clock -->
+          <div class="flex-shrink-0">
+            <div id="localAnalogContainer" class="w-32 h-32 sm:w-36 sm:h-36"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search / Add City Toolbar -->
+    <section class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="relative w-full sm:max-w-md" id="searchWrapper">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            id="citySearch"
+            type="text"
+            autocomplete="off"
+            placeholder="Search & add a city or timezone (e.g. Seoul, Berlin, Cairo)..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 text-sm placeholder:text-slate-400 shadow-sm transition-all"
+          />
+        </div>
+
+        <!-- Dropdown Suggestions -->
+        <div
+          id="searchDropdown"
+          class="hidden absolute left-0 right-0 mt-2 max-h-72 overflow-y-auto custom-scroll rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-30 p-1.5"
+        ></div>
+      </div>
+
+      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <span id="cityCountBadge" class="font-medium">0 cities displayed</span>
+        <button
+          id="resetDefaultsBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium transition-colors"
+        >
+          Reset Defaults
+        </button>
+      </div>
+    </section>
+
+    <!-- Clock Cards Grid -->
+    <main>
+      <div id="clockGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+        <!-- Cards rendered dynamically by JavaScript -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden text-center py-16 px-4 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/40 dark:bg-slate-900/30">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+          </svg>
+        </div>
+        <h3 class="text-base font-semibold mb-1">No clocks added</h3>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">Use the search bar above to add cities around the world.</p>
+        <button
+          type="button"
+          onclick="resetToDefaults()"
+          class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-md shadow-indigo-500/20 transition-colors"
+        >
+          Restore Default Cities
+        </button>
+      </div>
+    </main>
+
+    <!-- Toast Notification (for feedback without alert()) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+      <div class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl flex items-center gap-2">
+        <span id="toastIcon">✓</span>
+        <span id="toastMsg">Updated</span>
+      </div>
+    </div>
+
+    <footer class="mt-12 text-center text-xs text-slate-400 dark:text-slate-500">
+      Powered by native <span class="font-mono">Intl.DateTimeFormat</span> API • Accurate IANA Time Zones
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * Comprehensive catalog of popular cities mapped to standard IANA time zones.
+     * Used for default display and the searchable add-city dropdown.
+     */
+    const CITY_CATALOG = [
+      { city: 'New York', country: 'United States', flag: '🇺🇸', zone: 'America/New_York', default: true },
+      { city: 'London', country: 'United Kingdom', flag: '🇬🇧', zone: 'Europe/London', default: true },
+      { city: 'Tokyo', country: 'Japan', flag: '🇯🇵', zone: 'Asia/Tokyo', default: true },
+      { city: 'Sydney', country: 'Australia', flag: '🇦🇺', zone: 'Australia/Sydney', default: true },
+      { city: 'Dubai', country: 'UAE', flag: '🇦🇪', zone: 'Asia/Dubai', default: true },
+      { city: 'Paris', country: 'France', flag: '🇫🇷', zone: 'Europe/Paris', default: true },
+      { city: 'Singapore', country: 'Singapore', flag: '🇸🇬', zone: 'Asia/Singapore', default: true },
+      { city: 'Mumbai', country: 'India', flag: '🇮🇳', zone: 'Asia/Kolkata', default: true },
+      { city: 'São Paulo', country: 'Brazil', flag: '🇧🇷', zone: 'America/Sao_Paulo', default: true },
+      { city: 'Los Angeles', country: 'United States', flag: '🇺🇸', zone: 'America/Los_Angeles', default: true },
+      // Additional searchable cities
+      { city: 'Berlin', country: 'Germany', flag: '🇩🇪', zone: 'Europe/Berlin' },
+      { city: 'Seoul', country: 'South Korea', flag: '🇰🇷', zone: 'Asia/Seoul' },
+      { city: 'Hong Kong', country: 'China', flag: '🇭🇰', zone: 'Asia/Hong_Kong' },
+      { city: 'Shanghai', country: 'China', flag: '🇨🇳', zone: 'Asia/Shanghai' },
+      { city: 'Bangkok', country: 'Thailand', flag: '🇹🇭', zone: 'Asia/Bangkok' },
+      { city: 'Jakarta', country: 'Indonesia', flag: '🇮🇩', zone: 'Asia/Jakarta' },
+      { city: 'Toronto', country: 'Canada', flag: '🇨🇦', zone: 'America/Toronto' },
+      { city: 'Vancouver', country: 'Canada', flag: '🇨🇦', zone: 'America/Vancouver' },
+      { city: 'Chicago', country: 'United States', flag: '🇺🇸', zone: 'America/Chicago' },
+      { city: 'Mexico City', country: 'Mexico', flag: '🇲🇽', zone: 'America/Mexico_City' },
+      { city: 'Buenos Aires', country: 'Argentina', flag: '🇦🇷', zone: 'America/Argentina/Buenos_Aires' },
+      { city: 'Cairo', country: 'Egypt', flag: '🇪🇬', zone: 'Africa/Cairo' },
+      { city: 'Johannesburg', country: 'South Africa', flag: '🇿🇦', zone: 'Africa/Johannesburg' },
+      { city: 'Nairobi', country: 'Kenya', flag: '🇰🇪', zone: 'Africa/Nairobi' },
+      { city: 'Istanbul', country: 'Turkey', flag: '🇹🇷', zone: 'Europe/Istanbul' },
+      { city: 'Moscow', country: 'Russia', flag: '🇷🇺', zone: 'Europe/Moscow' },
+      { city: 'Amsterdam', country: 'Netherlands', flag: '🇳🇱', zone: 'Europe/Amsterdam' },
+      { city: 'Zurich', country: 'Switzerland', flag: '🇨🇭', zone: 'Europe/Zurich' },
+      { city: 'Madrid', country: 'Spain', flag: '🇪🇸', zone: 'Europe/Madrid' },
+      { city: 'Rome', country: 'Italy', flag: '🇮🇹', zone: 'Europe/Rome' },
+      { city: 'Stockholm', country: 'Sweden', flag: '🇸🇪', zone: 'Europe/Stockholm' },
+      { city: 'Auckland', country: 'New Zealand', flag: '🇳🇿', zone: 'Pacific/Auckland' },
+      { city: 'Honolulu', country: 'United States', flag: '🇺🇸', zone: 'Pacific/Honolulu' },
+      { city: 'Riyadh', country: 'Saudi Arabia', flag: '🇸🇦', zone: 'Asia/Riyadh' },
+      { city: 'Karachi', country: 'Pakistan', flag: '🇵🇰', zone: 'Asia/Karachi' },
+      { city: 'Dhaka', country: 'Bangladesh', flag: '🇧🇩', zone: 'Asia/Dhaka' },
+      { city: 'Manila', country: 'Philippines', flag: '🇵🇭', zone: 'Asia/Manila' },
+      { city: 'Taipei', country: 'Taiwan', flag: '🇹🇼', zone: 'Asia/Taipei' },
+      { city: 'Lagos', country: 'Nigeria', flag: '🇳🇬', zone: 'Africa/Lagos' },
+      { city: 'UTC', country: 'Coordinated Universal Time', flag: '🌐', zone: 'UTC' }
+    ];
+
+    // App State
+    const STORAGE_KEY_CITIES = 'world_clock_cities_v1';
+    const STORAGE_KEY_FORMAT = 'world_clock_format_24h';
+    const STORAGE_KEY_THEME = 'world_clock_theme';
+
+    let is24Hour = localStorage.getItem(STORAGE_KEY_FORMAT) === 'true';
+    let activeCities = loadCities();
+    const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+    /**
+     * Load saved cities from localStorage or fall back to defaults.
+     */
+    function loadCities() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_CITIES);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read saved cities:', e);
+      }
+      return CITY_CATALOG.filter(c => c.default).map(({ city, country, flag, zone }) => ({ city, country, flag, zone }));
+    }
+
+    function saveCities() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CITIES, JSON.stringify(activeCities));
+      } catch (e) {
+        console.warn('Could not save cities:', e);
+      }
+    }
+
+    /**
+     * Generate SVG markup for a sleek analog clock face.
+     */
+    function createAnalogClockSVG(idPrefix, sizeClass = 'w-16 h-16') {
+      // 12 hour tick marks
+      let ticks = '';
+      for (let i = 0; i < 12; i++) {
+        const isMajor = i % 3 === 0;
+        const y1 = isMajor ? 10 : 12;
+        const y2 = isMajor ? 17 : 16;
+        const strokeWidth = isMajor ? 2.2 : 1.3;
+        ticks += `<line x1="50" y1="${y1}" x2="50" y2="${y2}" stroke="currentColor" stroke-opacity="${isMajor ? '0.65' : '0.3'}" stroke-width="${strokeWidth}" stroke-linecap="round" transform="rotate(${i * 30} 50 50)" />`;
+      }
+
+      return `
+        <svg viewBox="0 0 100 100" class="${sizeClass} text-slate-700 dark:text-slate-200 select-none">
+          <!-- Face -->
+          <circle cx="50" cy="50" r="46" class="fill-slate-100/80 dark:fill-slate-800/80 stroke-slate-300/80 dark:stroke-slate-700/80" stroke-width="2" />
+          <!-- Tick Marks -->
+          ${ticks}
+          <!-- Hour Hand -->
+          <line id="${idPrefix}-hour" x1="50" y1="50" x2="50" y2="27" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" />
+          <!-- Minute Hand -->
+          <line id="${idPrefix}-min" x1="50" y1="50" x2="50" y2="18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+          <!-- Second Hand -->
+          <line id="${idPrefix}-sec" x1="50" y1="56" x2="50" y2="14" class="stroke-indigo-500 dark:stroke-indigo-400" stroke-width="1.5" stroke-linecap="round" />
+          <!-- Center Pin -->
+          <circle cx="50" cy="50" r="3" class="fill-indigo-600 dark:fill-indigo-400" />
+        </svg>
+      `;
+    }
+
+    /**
+     * Extract hour, minute, second, formatted time, date, and UTC offset for a given timezone.
+     */
+    function getTimeInfo(now, timeZone) {
+      try {
+        // Numeric parts for analog hands & day/night indicator
+        const partsFormatter = new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        const parts = partsFormatter.formatToParts(now);
+        const getPart = type => parts.find(p => p.type === type)?.value || '00';
+        const hour24 = parseInt(getPart('hour'), 10) % 24;
+        const minute = parseInt(getPart('minute'), 10);
+        const second = parseInt(getPart('second'), 10);
+
+        // Digital formatted time
+        const timeFormatter = new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          hour12: !is24Hour,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        const timeParts = timeFormatter.formatToParts(now);
+        const mainTime = timeParts
+          .filter(p => p.type !== 'dayPeriod' && !(p.type === 'literal' && p.value.trim() === ''))
+          .map(p => p.value)
+          .join('');
+        const period = is24Hour ? '' : (timeParts.find(p => p.type === 'dayPeriod')?.value || '');
+
+        // Date string
+        const dateStr = new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          weekday: 'short',
+          month: 's
