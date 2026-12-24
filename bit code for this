@@ -1,0 +1,69 @@
+#include <stdio.h>
+#include <stdint.h>
+
+// Helper function to print an integer in binary
+void printBinary(int val, int bits) {
+    for (int i = bits - 1; i >= 0; i--) {
+        printf("%d", (val >> i) & 1);
+    }
+}
+
+int main() {
+    int n = 4; // Number of bits (works for -8 to 7)
+    int m_dec, q_dec;
+
+    printf("Enter Multiplicand (M, between -8 and 7): ");
+    scanf("%d", &m_dec);
+    printf("Enter Multiplier (Q, between -8 and 7): ");
+    scanf("%d", &q_dec);
+
+    int mask = (1 << n) - 1; // Bitmask to keep values within 'n' bits (e.g., 0b1111 for n=4)
+    
+    // Store A, Q, M in the lower n bits
+    int A = 0;
+    int Q = q_dec & mask;
+    int M = m_dec & mask;
+    int Q_1 = 0; // Extra bit Q(-1)
+
+    printf("\nStep\tA\tQ\tQ-1\tOperation\n");
+    printf("---------------------------------------------------\n");
+    printf("0\t"); printBinary(A, n); printf("\t"); printBinary(Q, n); printf("\t%d\tInitial\n", Q_1);
+
+    for (int step = 1; step <= n; step++) {
+        int Q_0 = Q & 1; // Extract the least significant bit (LSB) of Q
+
+        // Check Q0 and Q-1
+        if (Q_0 == 1 && Q_1 == 0) {
+            A = (A - M) & mask; // A = A - M (masked to n bits)
+            printf("%d\t", step); printBinary(A, n); printf("\t"); printBinary(Q, n); printf("\t%d\tA = A - M\n", Q_1);
+        } else if (Q_0 == 0 && Q_1 == 1) {
+            A = (A + M) & mask; // A = A + M (masked to n bits)
+            printf("%d\t", step); printBinary(A, n); printf("\t"); printBinary(Q, n); printf("\t%d\tA = A + M\n", Q_1);
+        }
+
+        // --- Arithmetic Right Shift (ARS) on [A | Q | Q_1] ---
+        int signBit = (A >> (n - 1)) & 1; // Save MSB of A (sign bit)
+        int a_lsb   = A & 1;              // Save LSB of A (moves to MSB of Q)
+        
+        Q_1 = Q & 1;                      // LSB of Q moves to Q_1
+        Q = (Q >> 1) | (a_lsb << (n - 1)); // Shift Q right and insert A's LSB at MSB
+        A = (A >> 1) | (signBit << (n - 1)); // Shift A right and preserve sign bit
+
+        printf("%d\t", step); printBinary(A, n); printf("\t"); printBinary(Q, n); printf("\t%d\tARS\n", Q_1);
+    }
+
+    // Combine A and Q to form the final 2n-bit product
+    int combined = (A << n) | Q;
+    
+    // Sign-extend if the product is negative (MSB of combined is 1)
+    if (combined & (1 << (2 * n - 1))) {
+        combined |= ~((1 << (2 * n)) - 1);
+    }
+
+    printf("\nFinal Product in Binary (A Q): ");
+    printBinary(A, n);
+    printBinary(Q, n);
+    printf("\nDecimal Equivalent: %d\n", combined);
+
+    return 0;
+}
