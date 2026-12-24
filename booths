@@ -1,0 +1,104 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+// Function to add two 4-bit binary numbers
+void add(int num1[], int num2[], int n) {
+    int carry = 0;
+    for (int i = n - 1; i >= 0; i--) {
+        int sum = num1[i] + num2[i] + carry;
+        num1[i] = sum % 2;
+        carry = sum / 2;
+    }
+}
+
+// Function to compute two's complement of a binary number
+void twosComplement(int num[], int n) {
+    int one[n];
+    for (int i = 0; i < n; i++) {
+        num[i] = (num[i] == 0) ? 1 : 0; // 1's complement
+        one[i] = 0;
+    }
+    one[n - 1] = 1;
+    add(num, one, n); // Add 1 to get 2's complement
+}
+
+// Function to perform Arithmetic Right Shift (ARS) on A, Q, and Q_1
+void arithmeticRightShift(int A[], int Q[], int *Q_1, int n) {
+    *Q_1 = Q[n - 1];
+    for (int i = n - 1; i > 0; i--) {
+        Q[i] = Q[i - 1];
+    }
+    Q[0] = A[n - 1];
+    for (int i = n - 1; i > 0; i--) {
+        A[i] = A[i - 1];
+    }
+    // A[0] retains its sign bit (Arithmetic shift)
+}
+
+// Helper to convert decimal to binary array (two's complement)
+void decToBin(int num, int bin[], int n) {
+    int temp = abs(num);
+    for (int i = n - 1; i >= 0; i--) {
+        bin[i] = temp % 2;
+        temp /= 2;
+    }
+    if (num < 0) {
+        twosComplement(bin, n);
+    }
+}
+
+// Helper to print a binary array
+void printBin(int arr[], int n) {
+    for (int i = 0; i < n; i++) {
+        printf("%d", arr[i]);
+    }
+}
+
+int main() {
+    int n = 4; // Number of bits (works for numbers from -8 to 7)
+    int m_dec, q_dec;
+
+    printf("Enter Multiplicand (M, between -8 and 7): ");
+    scanf("%d", &m_dec);
+    printf("Enter Multiplier (Q, between -8 and 7): ");
+    scanf("%d", &q_dec);
+
+    int M[n], minusM[n], Q[n], A[n];
+    int Q_1 = 0;
+
+    // Initialize A to 0
+    for (int i = 0; i < n; i++) A[i] = 0;
+
+    // Convert inputs to binary
+    decToBin(m_dec, M, n);
+    decToBin(-m_dec, minusM, n);
+    decToBin(q_dec, Q, n);
+
+    printf("\nInitial Values:\n");
+    printf("M = "); printBin(M, n);
+    printf(", -M = "); printBin(minusM, n);
+    printf("\n\nStep\tA\tQ\tQ-1\tOperation\n");
+    printf("---------------------------------------------------\n");
+    printf("0\t"); printBin(A, n); printf("\t"); printBin(Q, n); printf("\t%d\tInitial\n", Q_1);
+
+    // Booth's Algorithm Loop
+    for (int step = 1; step <= n; step++) {
+        if (Q[n - 1] == 1 && Q_1 == 0) {
+            add(A, minusM, n);
+            printf("%d\t", step); printBin(A, n); printf("\t"); printBin(Q, n); printf("\t%d\tA = A - M\n", Q_1);
+        } else if (Q[n - 1] == 0 && Q_1 == 1) {
+            add(A, M, n);
+            printf("%d\t", step); printBin(A, n); printf("\t"); printBin(Q, n); printf("\t%d\tA = A + M\n", Q_1);
+        }
+
+        arithmeticRightShift(A, Q, &Q_1, n);
+        printf("%d\t", step); printBin(A, n); printf("\t"); printBin(Q, n); printf("\t%d\tARS\n", Q_1);
+    }
+
+    printf("\nFinal Product in Binary (A Q): ");
+    printBin(A, n);
+    printBin(Q, n);
+    printf("\nDecimal Equivalent: %d\n", m_dec * q_dec);
+
+    return 0;
+}
