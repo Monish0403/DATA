@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Seat Allotment System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        academic: {
+                            50: '#f0f4f8',
+                            100: '#d9e2ec',
+                            600: '#334e68',
+                            800: '#102a43',
+                            900: '#0a1c2e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Highlight Pulse Animation for Search */
+        @keyframes pulse-highlight {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
+            }
+            50% {
+                transform: scale(1.06);
+                box-shadow: 0 0 0 10px rgba(234, 179, 8, 0);
+            }
+        }
+        .seat-highlight {
+            animation: pulse-highlight 1.5s infinite;
+            z-index: 20;
+            outline: 3px solid #eab308 !important;
+            outline-offset: 2px;
+        }
+
+        /* Print Styles */
+        @media print {
+            body {
+                background: white !important;
+                color: black !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .room-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                margin-bottom: 24px !important;
+            }
+            .seat-cell {
+                border: 1px solid #94a3b8 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            #app-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- Student Detail Modal -->
+    <div id="seat-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print" onclick="closeModalOnBackdrop(event)">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden transform transition-all">
+            <div id="modal-header" class="p-5 text-white flex justify-between items-center bg-slate-800">
+                <div>
+                    <p class="text-xs uppercase tracking-wider opacity-80 font-semibold">Seat Allotment Details</p>
+                    <h3 id="modal-seat-title" class="text-xl font-bold mt-0.5">Room 101 • R1, C1</h3>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white p-2 rounded-lg transition">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div id="modal-body" class="p-6 space-y-4">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                <button onclick="closeModal()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700 transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Dashboard Navbar -->
+    <header class="bg-academic-900 text-white shadow-lg no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300">
+                        <i class="fa-solid fa-graduation-cap text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Exam Seat Allotment System</h1>
+                        <p class="text-xs sm:text-sm text-slate-300">Automated Smart Seating & Anti-Cheating Layout Generator</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="loadSampleData()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium rounded-lg transition flex items-center gap-2">
+                        <i class="fa-solid fa-database"></i> Load Sample Data
+                    </button>
+                    <button onclick="exportCSV()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-lg transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-csv"></i> Export CSV
+                    </button>
+                    <button onclick="window.print()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition flex items-center gap-2">
+                        <i class="fa-solid fa-print"></i> Print Chart
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Print Header (Visible only when printing) -->
+    <div class="hidden print-only text-center mb-6 border-b-2 border-slate-800 pb-4">
+        <h1 class="text-2xl font-bold text-slate-900">Examination Seating Arrangement</h1>
+        <p class="text-sm text-slate-600 mt-1" id="print-date"></p>
+    </div>
+
+    <!-- Main Application Container -->
+    <main id="app-container" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-grow space-y-6">
+
+        <!-- Summary Stats Grid -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Students</p>
+                    <p id="stat-students" class="text-2xl sm:text-3xl font-bold text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Rooms</p>
+                    <p id="stat-rooms" class="text-2xl sm:text-3xl font-bold text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-door-open"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Seats Available</p>
+                    <p id="stat-capacity" class="text-2xl sm:text-3xl font-bold text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-chair"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Seats Allotted</p>
+                    <p id="stat-allotted" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Configuration Section (Add Students & Add Rooms) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
+
+            <!-- Left Column: Add Students (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-user-plus text-blue-600"></i> Manage Students
+                    </h2>
+                    <div class="flex bg-slate-200/80 p-1 rounded-lg text-xs font-medium">
+                        <button id="tab-single" onclick="switchStudentTab('single')" class="px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm transition">Single Entry</button>
+                        <button id="tab-csv" onclick="switchStudentTab('csv')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-800 transition">Bulk CSV Paste</button>
+                        <button id="tab-list" onclick="switchStudentTab('list')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-800 transition">View List (<span id="student-list-count">0</span>)</button>
+                    </div>
+                </div>
+
+                <div class="p-6 flex-grow">
+                    <!-- Single Entry Form -->
+                    <form id="single-student-form" onsubmit="addStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+                            <input type="text" id="stu-name" required placeholder="e.g. Aarav Sharma" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Roll Number *</label>
+                            <input type="text" id="stu-roll" required placeholder="e.g. CS202601" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Branch / Department *</label>
+                            <select id="stu-branch" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                                <option value="CS">CS - Computer Science</option>
+                                <option value="EC">EC - Electronics & Comm.</option>
+                                <option value="ME">ME - Mechanical Engg.</option>
+                                <option value="CE">CE - Civil Engineering</option>
+                                <option value="EE">EE - Electrical Engg.</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Year / Semester</label>
+                            <select id="stu-sem" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                                <option value="Sem 1">Year 1 / Sem 1</option>
+                                <option value="Sem 2">Year 1 / Sem 2</option>
+                                <option value="Sem 3">Year 2 / Sem 3</option>
+                                <option value="Sem 4" selected>Year 2 / Sem 4</option>
+                                <option value="Sem 5">Year 3 / Sem 5</option>
+                                <option value="Sem 6">Year 3 / Sem 6</option>
+                                <option value="Sem 7">Year 4 / Sem 7</option>
+                                <option value="Sem 8">Year 4 / Sem 8</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2 flex justify-end pt-2">
+                            <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center gap-2">
+                                <i class="fa-solid fa-plus"></i> Add Student
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Bulk CSV Paste -->
+                    <div id="csv-student-panel" class="hidden space-y-3">
+                        <p class="text-xs text-slate-500">Paste one student per line in the format: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-mono">RollNo, Name, Branch, Semester</code></p>
+                        <textarea id="csv-input" rows="5" placeholder="CS101, Rohan Verma, CS, Sem 4&#10;EC201, Priya Nair, EC, Sem 4&#10;ME301, Vikram Singh, ME, Sem 4" class="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"></textarea>
+                        <div class="flex justify-end gap-2">
+                            <button onclick="importCSVStudents()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition">
+                                <i class="fa-solid fa-file-import mr-1"></i> Import Students
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Student List View -->
+                    <div id="list-student-panel" class="hidden">
+                        <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-lg">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 text-slate-600 text-xs uppercase sticky top-0 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3 py-2">Roll No</th>
+                                        <th class="px-3 py-2">Name</th>
+                                        <th class="px-3 py-2">Branch</th>
+                                        <th class="px-3 py-2">Sem</th>
+                                        <th class="px-3 py-2 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="students-table-body" class="divide-y divide-slate-100">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex justify-end mt-3">
+                            <button onclick="clearAllStudents()" class="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can"></i> Clear All Students
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Add Exam Rooms (5 cols) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="px-6 py-4 bg-slate-50 border-b border-slate-200">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-building-columns text-indigo-600"></i> Configure Exam Rooms
+                    </h2>
+                </div>
+                <div class="p-6 space-y-5 flex-grow">
+                    <form onsubmit="addRoom(event)" class="grid grid-cols-3 gap-3">
+                        <div class="col-span-3 sm:col-span-1">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Room No *</label>
+                            <input type="text" id="room-no" required placeholder="e.g. A-101" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Rows *</label>
+                            <input type="number" id="room-rows" min="1" max="15" value="4" required oninput="updateCapacityPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Columns *</label>
+                            <input type="number" id="room-cols" min="1" max="12" value="5" required oninput="updateCapacityPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div class="col-span-3 flex items-center justify-between pt-1">
+                            <span class="text-xs text-slate-500">Calculated Capacity: <strong id="capacity-preview" class="text-indigo-700 text-sm">20 seats</strong></span>
+                            <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Add Room
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Rooms List -->
+                    <div>
+                        <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Added Rooms</h3>
+                        <div id="rooms-list" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Smart Allotment Controls & Search Bar -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 no-print">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Engine Controls -->
+                <div class="flex flex-wrap items-center gap-4">
+                    <button onclick="generateAllotment()" class="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Seat Allotment
+                    </button>
+
+                    <!-- Anti-Cheating Toggle -->
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+                        <div class="relative">
+                            <input type="checkbox" id="anti-cheating-toggle" checked class="sr-only peer">
+                            <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                        </div>
+                        <div class="text-xs">
+                            <span class="font-bold text-slate-800 block">Anti-Cheating Mode</span>
+                            <span class="text-slate-500">Alternate branches adjacent</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Search & Find Seat -->
+                <div class="relative w-full lg:w-96">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="search-input" oninput="searchStudent()" placeholder="Find seat by Roll No or Student Name..." class="w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none bg-slate-50 focus:bg-white transition">
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Result Banner -->
+            <div id="search-result-banner" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between flex-wrap gap-2">
+                <!-- Dynamic search result info -->
+            </div>
+
+            <!-- Unallotted Warning Banner -->
+            <div id="unallotted-banner" class="hidden mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
+                <span id="unallotted-text"></span>
+            </div>
+        </section>
+
+        <!-- Branch Color Legend -->
+        <section id="branch-legend" class="flex flex-wrap items-center gap-3 px-1">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">Branch Legend:</span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> CS
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> EC
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> ME
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> CE
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> EE
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-300 border-dashed">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Empty Seat
+            </span>
+        </section>
+
+        <!-- Visual Seating Arrangement Grids -->
+        <section id="seating-charts-container" class="space-y-8 pb-10">
+            <!-- Empty state initially -->
+            <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-12 text-center no-print">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                    <i class="fa-solid fa-table-cells"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-700">No Seating Arrangement Generated Yet</h3>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">Add students and exam rooms above, or load sample data to instantly preview the visual seating grid.</p>
+                <button onclick="loadSampleData()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition">
+                    <i class="fa-solid fa-bolt mr-1.5"></i> Quick Demo with Sample Data
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+        Exam Seat Allotment System &bull; Built for responsive desktop, mobile, and clean print layouts.
+    </footer>
+
+    <script>
+        // --- State Management ---
+        let students = [];
+        let rooms = [];
+        let allotments = {}; // Key: room.id, Value: 2D array [row][col] of student objects or null
+
+        // Color mapping per branch
+        const branchStyles = {
+            CS: { bg: 'bg-blue-50', border: 'border-blue-300', text: 'text-blue-900', badge: 'bg-blue-600', modalBg: 'bg-blue-700' },
+            EC: { bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-900', badge: 'bg-emerald-600', modalBg: 'bg-emerald-700' },
+            ME: { bg: 'bg-amber-50', border: 'border-amber-300', text: 'text-amber-900', badge: 'bg-amber-600', modalBg: 'bg-amber-600' },
+            CE: { bg: 'bg-purple-50', border: 'border-purple-300', text: 'text-purple-900', badge: 'bg-purple-600', modalBg: 'bg-purple-700' },
+            EE: { bg: 'bg-rose-50', border: 'border-rose-300', text: 'text-rose-900', badge: 'bg-rose-600', modalBg: 'bg-rose-700' },
+            DEFAULT: { bg: 'bg-slate-100', border: 'border-slate-300', text: 'text-slate-800', badge: 'bg-slate-600', modalBg: 'bg-slate-700' }
+        };
+
+        // --- Initialization ---
+        document.getElementById('print-date').textContent = 'Generated on: ' + new Date().toLocaleString();
+        updateCapacityPreview();
+        updateDashboard();
+
+        // --- Toast Notifications (Replacing alert()) ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // --- Student Tab Switching ---
+        function switchStudentTab(tab) {
+            const tabs = ['single', 'csv', 'list'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = 'px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-800 transition';
+                }
+            });
+
+            document.getElementById('single-student-form').classList.toggle('hidden', tab !== 'single');
+            document.getElementById('csv-student-panel').classList.toggle('hidden', tab !== 'csv');
+            document.getElementById('list-student-panel').classList.toggle('hidden', tab !== 'list');
+            if (tab === 'list') renderStudentsTable();
+        }
+
+        // --- Manage Students ---
+        function addStudent(e) {
+            e.preventDefault();
+            const name = document.getElementById('stu-name').value.trim();
+            const roll = document.getElementById('stu-roll').value.trim().toUpperCase();
+            const branch = document.getElementById('stu-branch').value;
+            const sem = document.getElementById('stu-sem').value;
+
+            if (students.some(s => s.roll === roll)) {
+                showToast(`Roll number ${roll} already exists!`, 'error');
+                return;
+            }
+
+            students.push({ id: Date.now() + Math.random(), name, roll, branch, sem });
+            e.target.reset();
+            updateDashboard();
+            showToast(`Added ${name} (${roll})`, 'success');
+        }
+
+        function importCSVStudents() {
+            const raw = document.getElementById('csv-input').value.trim();
+            if (!raw) {
+                showToast('Please paste CSV data first.', 'warning');
+                return;
+            }
+            const lines = raw.split(/\r?\n/);
+            let added = 0;
+            lines.forEach(line => {
+                const parts = line.split(',').map(p => p.trim());
+                if (parts.length >= 3) {
+                    const roll = parts[0].toUpperCase();
+                    const name = parts[1];
+                    const branch = parts[2].toUpperCase();
+                    const sem = parts[3] || 'Sem 4';
+                    if (roll && name && !students.some(s => s.roll === roll)) {
+                        students.push({ id: Date.now() + Math.random(), name, roll, branch, sem });
+                        added++;
+                    }
+                }
+            });
+            document.getElementById('csv-input').value = '';
+            updateDashboard();
+            showToast(`Successfully imported ${added} student(s).`, 'success');
+        }
+
+        function deleteStudent(id) {
+            students = students.filter(s => s.id !== id);
+            renderStudentsTable();
+            updateDashboard();
+        }
+
+        function clearAllStudents() {
+            students = [];
+            allotments = {};
+            renderStudentsTable();
+            renderSeatingCharts();
+            updateDashboard();
+            showToast('Cleared all students.', 'info');
+        }
+
+        function renderStudentsTable() {
+            const tbody = document.getElementById('students-table-body');
+            if (students.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">No students added yet.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = students.map(s => {
+                const style = branchStyles[s.branch] || branchStyles.DEFAULT;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-3 py-2 font-mono font-semibold text-xs">${s.roll}</td>
+                        <td class="px-3 py-2 font-medium text-slate-800">${s.name}</td>
+                        <td class="px-3 py-2">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-white ${style.badge}">${s.branch}</span>
+                        </td>
+                        <td class="px-3 py-2 text-xs text-slate-500">${s.sem}</td>
+                        <td class="px-3 py-2 text-right">
+                            <button onclick="deleteStudent(${s.id})" class="text-rose-500 hover:text-rose-700 text-xs p-1">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // --- Manage Rooms ---
+        function updateCapacityPreview() {
+            const rows = parseInt(document.getElementById('room-rows').value) || 0;
+            const cols = parseInt(document.getElementById('room-cols').value) || 0;
+            document.getElementById('capacity-preview').textContent = `${rows * cols} seats`;
+        }
+
+        function addRoom(e) {
+            e.preventDefault();
+            const roomNo = document.getElementById('room-no').value.trim().toUpperCase();
+            const rows = parseInt(document.getElementById('room-rows').value);
+            const cols = parseInt(document.getElementById('room-cols').value);
+
+            if (rooms.some(r => r.roomNo === roomNo)) {
+                showToast(`Room ${roomNo} already exists!`, 'error');
+                return;
+            }
+
+            rooms.push({
+                id: 'room_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                roomNo,
+                rows,
+                cols,
+                capacity: rows * cols
+            });
+            document.getElementById('room-no').value = '';
+            renderRoomsList();
+            updateDashboard();
+            showToast(`Added Room ${roomNo} (${rows * cols} seats)`, 'success');
+        }
+
+        function deleteRoom(id) {
+            rooms = rooms.filter(r => r.id !== id);
+            delete allotments[id];
+            renderRoomsList();
+            renderSeatingCharts();
+            updateDashboard();
+        }
+
+        function renderRoomsList() {
+            const container = document.getElementById('rooms-list');
+            if (rooms.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">No rooms configured yet.</p>`;
+                return;
+            }
+            container.innerHTML = rooms.map(r => `
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
+                            <i class="fa-solid fa-door-open"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold text-sm text-slate-800">Room ${r.roomNo}</p>
+                            <p class="text-xs text-slate-500">${r.rows} Rows × ${r.cols} Cols • <strong class="text-slate-700">${r.capacity} Seats</strong></p>
+                        </div>
+                    </div>
+                    <button onclick="deleteRoom('${r.id}')" class="text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition" title="Remove Room">
+                        <i class="fa-solid fa-trash-can text-sm"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // --- Load Sample Data ---
+        function loadSampleData() {
+            students = [
+                { id: 1, roll: 'CS202601', name: 'Aarav Sharma', branch: 'CS', sem: 'Sem 4' },
+                { id: 2, roll: 'CS202602', name: 'Ananya Iyer', branch: 'CS', sem: 'Sem 4' },
+                { id: 3, roll: 'CS202603', name: 'Kabir Mehta', branch: 'CS', sem: 'Sem 4' },
+                { id: 4, roll: 'CS202604', name: 'Diya Kulkarni', branch: 'CS', sem: 'Sem 4' },
+                { id: 5, roll: 'CS202605', name: 'Siddharth Rao', branch: 'CS', sem: 'Sem 4' },
+                { id: 6, roll: 'CS202606', name: 'Meera Joshi', branch: 'CS', sem: 'Sem 4' },
+                { id: 7, roll: 'CS202607', name: 'Arjun Verma', branch: 'CS', sem: 'Sem 4' },
+                { id: 8, roll: 'CS202608', name: 'Neha Patil', branch: 'CS', sem: 'Sem 4' },
+                { id: 9, roll: 'EC202601', name: 'Rohan Deshmukh', branch: 'EC', sem: 'Sem 4' },
+                { id: 10, roll: 'EC202602', name: 'Priya Nair', branch: 'EC', sem: 'Sem 4' },
+                { id: 11, roll: 'EC202603', name: 'Vikram Singh', branch: 'EC', sem: 'Sem 4' },
+                { id: 12, roll: 'EC202604', name: 'Sneha Reddy', branch: 'EC', sem: 'Sem 4' },
+                { id: 13, roll: 'EC202605', name: 'Aditya Kapoor', branch: 'EC', sem: 'Sem 4' },
+                { id: 14, roll: 'EC202606', name: 'Pooja Bhat', branch: 'EC', sem: 'Sem 4' },
+                { id: 15, roll: 'EC202607', name: 'Karan Malhotra', branch: 'EC', sem: 'Sem 4' },
+                { id: 16, roll: 'ME202601', name: 'Nikhil Gupta', branch: 'ME', sem: 'Sem 4' },
+                { id: 17, roll: 'ME202602', name: 'Riya Chatterjee', branch: 'ME', sem: 'Sem 4' },
+                { id: 18, roll: 'ME202603', name: 'Harshvardhan S.', branch: 'ME', sem: 'Sem 4' },
+                { id: 19, roll: 'ME202604', name: 'Tanvi Saxena', branch: 'ME', sem: 'Sem 4' },
+                { id: 20, roll: 'ME202605', name: 'Yash Tiwari', branch: 'ME', sem: 'Sem 4' },
+                { id: 21, roll: 'ME202606', name: 'Isha Pandey', branch: 'ME', sem: 'Sem 4' },
+                { id: 22, roll: 'CE202601', name: 'Gaurav Jain', branch: 'CE', sem: 'Sem 4' },
+                { id: 23, roll: 'CE202602', name: 'Kavya Menon', branch: 'CE', sem: 'Sem 4' },
+                { id: 24, roll: 'CE202603', name: 'Pranav Gokhale', branch: 'CE', sem: 'Sem 4' },
+                { id: 25, roll: 'CE202604', name: 'Shruti Mishra', branch: 'CE', sem: 'Sem 4' },
+                { id: 26, roll: 'CE202605', name: 'Devansh Agarwal', branch: 'CE', sem: 'Sem 4' },
+                { id: 27, roll: 'EE202601', name: 'Akash Pillai', branch: 'EE', sem: 'Sem 4' },
+                { id: 28, roll: 'EE202602', name: 'Nandini Bose', branch: 'EE', sem: 'Sem 4' },
+                { id: 29, roll: 'EE202603', name: 'Varun Hegde', branch: 'EE', sem: 'Sem 4' },
+                { id: 30, roll: 'EE202604', name: 'Aditi Kulkarni', branch: 'EE', sem: 'Sem 4' }
+            ];
+
+            rooms = [
+                { id: 'room_a101', roomNo: 'A-101', rows: 4, cols: 5, capacity: 20 },
+                { id: 'room_b202', roomNo: 'B-202', rows: 3, cols: 5, capacity: 15 }
+            ];
+
+            renderRoomsList();
+            renderStudentsTable();
+            updateDashboard();
+            generateAllotment();
+            showToast('Loaded 30 sample students & 2 exam rooms!', 'success');
+        }
+
+        // --- Smart Allotment Engine ---
+        function generateAllotment() {
+            if (students.length === 0) {
+                showToast('Please add students before generating allotment.', 'warning');
+                return;
+            }
+            if (rooms.length === 0) {
+                showToast('Please add at least one exam room.', 'warning');
+                return;
+            }
+
+            const antiCheating = document.getElementById('anti-cheating-toggle').checked;
+            allotments = {};
+
+            // Group students by branch
+            const branchGroups = {};
+            students.forEach(s => {
+                if (!branchGroups[s.branch]) branchGroups[s.branch] = [];
+                branchGroups[s.branch].push({ ...s });
+            });
+
+            // Sort each branch by roll number
+            Object.keys(branchGroups).forEach(b => {
+                branchGroups[b].sort((a, bObj) => a.roll.localeCompare(bObj.roll));
+            });
+
+            // Build ordered queue of students
+            let orderedQueue = [];
+            if (antiCheating) {
+                // Round-robin interleave across branches
+                const branches = Object.keys(branchGroups);
+                let remaining = true;
+                while (remaining) {
+                    remaining = false;
+                    // Sort branches by largest remaining count to maximize alternation
+                    branches.sort((a, b) => branchGroups[b].length - branchGroups[a].length);
+                    for (const b of branches) {
+                        if (branchGroups[b].length > 0) {
+                            orderedQueue.push(branchGroups[b].shift());
+                            remaining = true;
+                        }
+                    }
+                }
+            } else {
+                // Sequential by roll number
+                orderedQueue = [...students].sort((a, b) => a.roll.localeCompare(b.roll));
+            }
+
+            // Fill rooms
+            let studentIdx = 0;
+            for (const room of rooms) {
+                const grid = Array.from({ length: room.rows }, () => Array(room.cols).fill(null));
+                for (let r = 0; r < room.rows; r++) {
+                    for (let c = 0; c < room.cols; c++) {
+                        if (studentIdx < orderedQueue.length) {
+                            grid[r][c] = {
+                                ...orderedQueue[studentIdx],
+                                roomNo: room.roomNo,
+                                row: r + 1,
+                                col: c + 1
+                            };
+                            studentIdx++;
+                        }
+                    }
+                }
+                allotments[room.id] = grid;
+            }
+
+            // Handle unallotted warning
+            const unallottedCount = orderedQueue.length - studentIdx;
+            const unallottedBanner = document.getElementById('unallotted-banner');
+            if (unallottedCount > 0) {
+                unallottedBanner.classList.remove('hidden');
+                document.getElementById('unallotted-text').textContent =
+                    `Warning: ${unallottedCount} student(s) could not be allotted because total room capacity is insufficient. Please add more rooms.`;
+            } else {
+                unallottedBanner.classList.add('hidden');
+            }
+
+            updateDashboard();
+            renderSeatingCharts();
+            clearSearch();
+            showToast(antiCheating ? 'Allotment generated with Anti-Cheating Mode!' : 'Sequential seat allotment generated!', 'success');
+        }
+
+        // --- Update Dashboard Stats ---
+        function updateDashboard() {
+            const totalStudents = students.length;
+            const totalRooms = rooms.length;
+            const totalCapacity = rooms.reduce((sum, r) => sum + r.capacity, 0);
+
+            let allottedCount = 0;
+            Object.values(allotments).forEach(grid => {
+                grid.forEach(row => {
+                    row.forEach(seat => {
+                        if (seat) allottedCount++;
+                    });
+                });
+            });
+
+            document.getElementById('stat-students').textContent = totalStudents;
+            document.getElementById('student-list-count').textContent = totalStudents;
+            document.getElementById('stat-rooms').textContent = totalRooms;
+            document.getElementById('stat-capacity').textContent = totalCapacity;
+            document.getElementById('stat-allotted').textContent = allottedCount;
+        }
+
+        // --- Render Visual Seating Grids ---
+        function renderSeatingCharts() {
+            const container = document.getElementById('seating-charts-container');
+            if (Object.keys(allotments).length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-12 text-center no-print">
+                        <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                            <i class="fa-solid fa-table-cells"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-700">No Seating Arrangement Generated Yet</h3>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">Click "Generate Seat Allotment" to create interactive room seating charts.</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = rooms.map(room => {
+                const grid = allotments[room.id];
+                if (!grid) return '';
+
+                let filledCount = 0;
+                grid.forEach(row => row.forEach(s => { if (s) filledCount++; }));
+
+                const colsHtml = Array.from({ length: room.cols }, (_, c) =>
+                    `<div class="text-center text-xs font-bold text-slate-400 uppercase tracking-wider pb-2">Col ${c + 1}</div>`
+                ).join('');
+
+                const rowsHtml = grid.map((row, r) => {
+                    const cells = row.map((student, c) => {
+                        if (!student) {
+                            return `
+                                <div class="seat-cell rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-2.5 flex flex-col items-center justify-center min-h-[76px] text-slate-400">
+                                    <i class="fa-solid fa-chair text-sm opacity-40 mb-1"></i>
+                                    <span class="text-[10px] font-medium">Empty</span>
+                                </div>`;
+                        }
+                        const style = branchStyles[student.branch] || branchStyles.DEFAULT;
+                        return `
+                            <div
+                                id="seat-${student.roll}"
+                                data-roll="${student.roll}"
+                                data-name="${student.name.toLowerCase()}"
+                                onclick="openSeatModal('${room.id}', ${r}, ${c})"
+                                title="${student.name} (${student.roll}) - ${student.branch}, ${student.sem}"
+                                class="seat-cell cursor-pointer rounded-xl border ${style.bg} ${style.border} p-2.5 flex flex-col justify-between min-h-[76px] transition hover:shadow-md hover:-translate-y-0.5 relative overflow-hidden">
+                                <div class="flex justify-between items-start gap-1">
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white ${style.badge}">${student.branch}</span>
+                                    <span class="text-[9px] font-semibold text-slate-400">R${r + 1}C${c + 1}</span>
+                                </div>
+                                <div class="mt-1">
+                                    <p class="font-mono font-bold text-xs ${style.text} truncate">${student.roll}</p>
+                                    <p class="text-[11px] text-slate-600 truncate">${student.name}</p>
+                                </div>
+                            </div>`;
+                    }).join('');
+
+                    return `
+                        <div class="flex items-center gap-2">
+                            <div class="w-12 shrink-0 text-right pr-1 text-xs font-bold text-slate-400">R${r + 1}</div>
+                            <div class="grid gap-2.5 flex-grow" style="grid-template-columns: repeat(${room.cols}, minmax(95px, 1fr));">
+                                ${cells}
+                            </div>
+                        </div>`;
+                }).join('');
+
+                return `
+                    <div class="room-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-academic-900 text-white flex items-center justify-center font-bold">
+                                    <i class="fa-solid fa-door-open"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold text-slate-800">Room ${room.roomNo}</h3>
+                                    <p class="text-xs text-slate-500">Layout: ${room.rows} Rows × ${room.cols} Columns</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs font-semibold">
+                                <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">${filledCount} Allotted</span>
+                                <span class="px-3 py-1 rounded-full bg-slate-200 text-slate-700">${room.capacity - filledCount} Empty</span>
+                            </div>
+                        </div>
+
+                        <div class="p-5 overflow-x-auto">
+                            <!-- Teacher's Desk / Invigilator Area -->
+                            <div class="max-w-xs mx-auto mb-5 py-1.5 px-4 rounded-lg bg-slate-800 text-white text-center text-xs font-semibold tracking-wider uppercase shadow-sm">
+                                <i class="fa-solid fa-chalkboard-user mr-1.5"></i> Blackboard / Invigilator Desk
+                            </div>
+
+                            <!-- Column Headers -->
+                            <div class="flex items-center gap-2 mb-1 min-w-max">
+                                <div class="w-12 shrink-0"></div>
+                                <div class="grid gap-2.5 flex-grow" style="grid-template-columns: repeat(${room.cols}, minmax(95px, 1fr));">
+                                    ${colsHtml}
+                                </div>
+                            </div>
+
+                            <!-- Rows -->
+                            <div class="space-y-2.5 min-w-max">
+                                ${rowsHtml}
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // --- Modal for Full Student Details ---
+        function openSeatModal(roomId, r, c) {
+            const student = allotments[roomId][r][c];
+            if (!student) return;
+            const style = branchStyles[student.branch] || branchStyles.DEFAULT;
+
+            document.getElementById('modal-header').className = `p-5 text-white flex justify-between items-center ${style.modalBg}`;
+            document.getElementById('modal-seat-title').textContent = `Room ${student.roomNo} • Row ${student.row}, Col ${student.col}`;
+            document.getElementById('modal-body').innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl ${style.bg} ${style.border} border flex items-center justify-center text-xl font-bold ${style.text}">
+                        ${student.branch}
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-bold text-slate-900">${student.name}</h4>
+                        <p class="font-mono text-sm font-semibold text-slate-500">${student.roll}</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p class="text-[10px] uppercase font-bold text-slate-400">Department</p>
+                        <p class="text-sm font-semibold text-slate-800 mt-0.5">${student.branch}</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p class="text-[10px] uppercase font-bold text-slate-400">Semester</p>
+                        <p class="text-sm font-semibold text-slate-800 mt-0.5">${student.sem}</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p class="text-[10px] uppercase font-bold text-slate-400">Exam Room</p>
+                        <p class="text-sm font-semibold text-slate-800 mt-0.5">Room ${student.roomNo}</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <p class="text-[10px] uppercase font-bold text-slate-400">Seat Position</p>
+                        <p class="text-sm font-semibold text-slate-800 mt-0.5">Row ${student.row}, Col ${student.col}</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('seat-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('seat-modal').classList.add('hidden');
+        }
+
+        function closeModalOnBackdrop(e) {
+            if (e.target.id === 'seat-modal') closeModal();
+        }
+
+        // --- Search & Find Seat ---
+        function searchStudent() {
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const clearBtn = document.getElementById('clear-search-btn');
+            const banner = document.getElementById('search-result-banner');
+
+            // Remove existing highlights
+            document.querySelectorAll('.seat-highlight').forEach(el => el.classList.remove('seat-highlight'));
+
+            if (!query) {
+                clearBtn.classList.add('hidden');
+                banner.classList.add('hidden');
+                return;
+            }
+            clearBtn.classList.remove('hidden');
+
+            const matches = [];
+            Object.values(allotments).forEach(grid => {
+                grid.forEach(row => {
+                    row.forEach(seat => {
+                        if (seat && (seat.roll.toLowerCase().includes(query) || seat.name.toLowerCase().includes(query))) {
+                            matches.push(seat);
+                        }
+                    });
+                });
+            });
+
+            if (matches.length > 0) {
+                matches.forEach(m => {
+                    const el = document.getElementById(`seat-${m.roll}`);
+                    if (el) el.classList.add('seat-highlight');
+                });
+                const first = matches[0];
+                const firstEl = document.getElementById(`seat-${first.roll}`);
+                if (firstEl) firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                banner.classList.remove('hidden');
+                banner.innerHTML = `
+                    <div class="flex items-center gap-2.5 text-sm text-amber-900">
+                        <i class="fa-solid fa-location-dot text-amber-600 text-lg"></i>
+                        <span>
+                            Found <strong>${matches.length}</strong> match(es).
+                            Top result: <strong>${first.name} (${first.roll})</strong> →
+                            <span class="px-2 py-0.5 bg-amber-200 rounded font-bold">Room ${first.roomNo} • Row ${first.row}, Col ${first.col}</span>
+                        </span>
+                    </div>
+                    <button onclick="clearSearch()" class="text-xs font-semibold text-amber-800 underline">Clear</button>
+                `;
+            } else {
+                banner.classList.remove('hidden');
+                banner.innerHTML = `
+                    <div class="flex items-center gap-2 text-sm text-rose-700">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                        <span>No allotted student found matching "<strong>${query}</strong>".</span>
+                    </div>
+                `;
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            document.getElementById('search-result-banner').classList.add('hidden');
+            document.querySelectorAll('.seat-highlight').forEach(el => el.classList.remove('seat-highlight'));
+        }
+
+        // --- Export CSV ---
+        function exportCSV() {
+            if (Object.keys(allotments).length === 0) {
+                showToast('Generate a seat allotment first before exporting!', 'warning');
+                return;
+            }
+            let csv = 'Room No,Row,Column,Roll Number,Student Name,Branch,Semester\n';
+            rooms.forEach(room => {
+                const grid = allotments[room.id];
+                if (!grid) return;
+                grid.forEach(row => {
+                    row.forEach(seat => {
+                        if (seat) {
+                            csv += `"${seat.roomNo}",${seat.row},${seat.col},"${seat.roll}","${seat.name}","${seat.branch}","${seat.sem}"\n`;
+                        }
+                    });
+                });
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Exam_Seat_Allotment_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('CSV file downloaded successfully!', 'success');
+        }
+    </script>
+</body>
+</html>
